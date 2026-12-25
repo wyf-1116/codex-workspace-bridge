@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Codex Workspace Bridge",
+    "description": "View registered workspaces with their real priority, archived and unregistered states, workspace service health, and the latest MCP request."
+  }
+}

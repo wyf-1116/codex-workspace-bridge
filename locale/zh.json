@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Codex Workspace Bridge",
+    "description": "查看已登记工作区的真实优先级、归档与未登记状态，以及工作区服务运行状态和最近一次 MCP 请求。"
+  }
+}

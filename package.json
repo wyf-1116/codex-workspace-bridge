@@ -1,0 +1,46 @@
+{
+  "name": "codex-workspace-bridge",
+  "version": "0.2.1",
+  "description": "Local workspace registration and MCP tools for DeepSeek Harness and Codex",
+  "private": true,
+  "type": "module",
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client/client.js",
+    "./locale/*": "./locale/*",
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "inject": [
+        "@deepseek-ai/dsh-client-connection",
+        "@deepseek-ai/dsh-client-ui-slots"
+      ],
+      "platform": "web"
+    }
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wyf-1116/codex-workspace-bridge.git"
+  },
+  "files": [
+    "client",
+    "lib",
+    "locale",
+    "index.js",
+    "cordis.patch.yml",
+    "mcp_server.py",
+    "windows_mcp.py",
+    "codex"
+  ]
+}
