@@ -21,18 +21,24 @@ ACTIONS = {
 
 def schema(action):
     fields = {"root": {"type":"string", "description":"Absolute local project root"}}
+    if action == "status":
+        fields["compact"] = {"type":"boolean", "description":"Omit session, rules hash and per-round usage"}
     if action in ("run", "fix"):
         fields["task"] = {"type":"string", "minLength":1}
     return {"name":"dsh_"+action, "description":ACTIONS[action],
             "inputSchema":{"type":"object", "properties":fields,
-                           "required":list(fields), "additionalProperties":False}}
+                           "required":[k for k in fields if k != "compact"], "additionalProperties":False}}
 
 
 def call(name, args):
     action = name.removeprefix("dsh_")
     if name != "dsh_"+action or action not in ACTIONS:
         raise ValueError("未知操作")
-    if set(args) != set(schema(action)["inputSchema"]["required"]):
+    spec = schema(action)["inputSchema"]
+    if not set(spec["required"]) <= set(args) <= set(spec["properties"]):
+        raise ValueError("参数不匹配")
+    compact = args.get("compact", False)
+    if not isinstance(compact, bool):
         raise ValueError("参数不匹配")
     raw = args["root"]
     if not isinstance(raw, str) or not Path(raw).is_absolute() or raw.replace(chr(92),"/").startswith("//"):
@@ -43,7 +49,7 @@ def call(name, args):
     task = args.get("task","")
     if not isinstance(task,str) or (action in ("run","fix") and not task.strip()):
         raise ValueError("任务不能为空")
-    result = subprocess.run([sys.executable,"-I","-X","utf8",str(HERE/"bridge.py"),action],
+    result = subprocess.run([sys.executable,"-I","-X","utf8",str(HERE/"bridge.py"),action, *(["--compact"] if compact else [])],
                             input=task, cwd=root, capture_output=True, encoding="utf-8")
     if result.returncode:
         raise ValueError(result.stderr.strip()[-1000:] or "Bridge 调用失败，先查询状态")

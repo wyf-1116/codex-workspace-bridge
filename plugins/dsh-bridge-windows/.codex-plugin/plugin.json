@@ -1,6 +1,6 @@
 {
   "name": "dsh-bridge-windows",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "Local DeepSeek Harness delegation and workspace tools for Windows",
   "skills": "./skills/",
   "mcpServers": "./.mcp.json",
