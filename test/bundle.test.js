@@ -705,3 +705,20 @@ test('stable check is cached, coalesced and never selects a downgrade or foreign
   assert.equal(calls,1);
   assert.equal((await releaseChecker(async()=>{throw Error();})()).latest,null);
 });
+
+test('native status ignores stale scheduler information', async (t) => {
+  const home = await mkdtemp(path.join(TEMP_BASE, 'cwb-native-'));
+  t.after(() => rm(home, {recursive:true,force:true}));
+  const {writeFile} = await import('node:fs/promises');
+  const state = path.join(home,'.local/state/codex-workspace-bridge');
+  await mkdir(state,{recursive:true});
+  await writeFile(path.join(state,'native.json'),'{}');
+  await writeFile(path.join(state,'updates.json'),'{"enabled":false}');
+  for (const version of ['0.9.9','0.10.0']) {
+    const dir = path.join(home,'.codex/plugins/cache/wyf-bridge/dsh-bridge',version,'.codex-plugin');
+    await mkdir(dir,{recursive:true});
+    await writeFile(path.join(dir,'plugin.json'), JSON.stringify({name:'dsh-bridge',version}));
+  }
+  const status = createStatusService({homeDir:home,registry:{list:async()=>[]}});
+  assert.deepEqual((await status.getStatus()).updates,{native:true,version:'0.10.0'});
+});

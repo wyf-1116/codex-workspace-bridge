@@ -14,6 +14,8 @@ if Path(os.environ.get('CODEX_HOME') or codex).resolve() != codex.resolve():
 skill = codex/'skills/dsh-bridge'
 config = codex/'config.toml'
 runtime = home/'.local/state/codex-workspace-bridge'
+if (runtime/'native.json').exists():
+    sys.exit('Native plugin installed. Use codex plugin marketplace upgrade wyf-bridge.')
 python = str(Path(sys.executable).absolute())
 sys.path.insert(0, str(repo/'codex'))
 import update

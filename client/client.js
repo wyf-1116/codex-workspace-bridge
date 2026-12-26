@@ -452,7 +452,11 @@
                 install || (!release ? '正在检查…' : !release.latest ? '暂时无法检查更新' :
                   release.commit ? '发现新版，点击后由 Harness 安装' : '已是最新版本')),
             ),
-            updates && h('div', { className: 'cwb-card' },
+            updates?.native && h('div', { className: 'cwb-card' },
+              h('div', { className: 'cwb-card-label' }, 'Codex 原生插件 · Stable'),
+              h('div', { className: 'cwb-card-value' }, updates.version ? 'v' + updates.version : '未找到插件缓存'),
+              h('div', { className: 'cwb-card-note' }, '由 Codex 启动时检查市场更新')),
+            updates && !updates.native && h('div', { className: 'cwb-card' },
               h('div', { className: 'cwb-card-label' }, 'Codex 自动更新 · ' + updates.channel),
               h('div', { className: 'cwb-card-value' },
                 (updates.enabled ? '已开启' : '已关闭') + ' · v' + (updates.version || '—')),

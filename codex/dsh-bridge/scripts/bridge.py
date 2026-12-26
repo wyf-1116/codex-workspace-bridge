@@ -12,6 +12,10 @@ import time
 
 MAC_CLI = Path("/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh")
 PATCH = Path(__file__).with_name("account.yml").resolve()
+# The native plugin cache is replaced by Codex. Keep personal settings outside it.
+local_patch = Path.home()/'.codex/skills/dsh-bridge/scripts/account.yml'
+if (Path(__file__).resolve().parents[3]/'.codex-plugin/plugin.json').is_file() and local_patch.is_file():
+    PATCH = local_patch
 STATE = Path.home() / ".local/state/dsh-bridge"
 START = "<!-- dsh-bridge -->"
 END = "<!-- /dsh-bridge -->"

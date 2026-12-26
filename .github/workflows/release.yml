@@ -21,7 +21,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: '22'
-      - run: python -B -m unittest discover -s test -p test_update.py
+      - run: python -B -m unittest discover -s test -p 'test_*.py'
       - if: runner.os == 'macOS'
         run: node --test test/*.test.js
       - if: runner.os == 'Windows'
@@ -66,3 +66,27 @@ jobs:
           if ! gh release view "$tag" >/dev/null 2>&1; then
             gh release create "$tag" companion.json --target "$GITHUB_SHA" --generate-notes
           fi
+      - name: Advance the native marketplace only for the published stable commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="v$(node -p "require('./package.json').version")"
+          latest=$(gh release view "$tag" --json targetCommitish --jq .targetCommitish)
+          if [[ "$latest" != "$GITHUB_SHA" ]]; then exit 0; fi
+          dir="$RUNNER_TEMP/market"
+          python3 -B codex/market.py "$dir"
+          cd "$dir"
+          git init -q -b stable
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          authgit() { git -c credential.helper= -c 'credential.helper=!gh auth git-credential' "$@"; }
+          if authgit ls-remote --heads origin refs/heads/stable | grep -q stable; then
+            authgit fetch --depth=1 origin stable
+            git reset --soft FETCH_HEAD
+          fi
+          git add .agents plugins
+          git diff --cached --quiet && exit 0
+          git commit -m "Publish tested Codex plugins from $GITHUB_SHA"
+          authgit push origin HEAD:refs/heads/stable

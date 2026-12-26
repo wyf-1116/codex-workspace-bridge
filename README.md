@@ -16,20 +16,20 @@ github:wyf-1116/codex-workspace-bridge#<完整提交号>
 
 也可以下载源码并解压，用本地文件夹的绝对路径安装。请选择含 `package.json` 和 `cordis.patch.yml` 的项目根目录。如果已经安装了同名本地包，请先核对来源，避免重复加载。旧版手动加载的插件需先停用，以免占用同一个通信接口。
 
-## 配置 Codex
+## Codex 原生插件（推荐）
 
-使用 Python 3.11+。先安装并登录 Harness，在应用菜单中安装 dsh 命令。下载或克隆本仓库，在根目录执行下列适用的命令。此步骤会安装用户级 Skill 和两个 stdio MCP 服务，并记录当前 Python 解释器位置。只支持默认用户配置目录。遇到已有不同版本时会停止，请先核对差异。
+需要支持 `codex plugin` 的客户端、Git、Python 3.11+ 和已登录的 Harness。先在终端确认 `codex plugin marketplace add --help` 可用。使用 [最新稳定版的源码](https://github.com/wyf-1116/codex-workspace-bridge/releases/latest) 在根目录运行一次。默认用户目录下的旧版安装也走同一入口。
 
-| 环境 | 命令 |
+| 平台 | 安装或迁移 |
 | --- | --- |
-| macOS | `python3 -I -B codex/install.py` |
-| Windows PowerShell | `py -3 -I -B -X utf8 codex/install.py` |
+| macOS | `python3 -I -B codex/native.py` |
+| Windows PowerShell | `py -3 -I -B -X utf8 codex/native.py` |
 
-重启 Harness 和 Codex。打开一个空白测试目录，在 Codex 中输入以下提示词。
+脚本通过 Codex CLI 添加 Git 市场 `wyf-bridge`，跟踪本仓库的 [stable 分支](https://github.com/wyf-1116/codex-workspace-bridge/tree/stable)。只安装本平台的插件。Mac 入口为 `dsh-bridge@wyf-bridge`，Windows 为 `dsh-bridge-windows@wyf-bridge`。两者包含同一 Skill 和 7 个工具。不要同时安装两个版本。脚本将初次下载的市场与本地发布源码比对，保留用户的 account.yml 和 Harness 需要的固定 bridge.py 入口。原有配置和脚本备份在用户目录的 `.local/state/codex-workspace-bridge/native-*` 下。遇到未知路径或用户改动会停止，请先核对差异。
 
-> 使用 $dsh-bridge 将当前空目录登记为中优先级。核对项目规则后，用 dsh_workspace_ensure 对同一目录登记两次，确认返回相同 ID。只验证登记，不向模型派工。
+启动 Codex 时由原生市场检查更新。需要立即检查时可执行 `codex plugin marketplace upgrade wyf-bridge`，然后重启 Codex 或开启新会话核对工具。原生模式不新增常驻服务、LaunchAgent 或 Windows 计划任务。迁移会在验证后移除本项目已启用的旧计划。旧进程仍可能使用旧版。Harness 插件继续通过其详情页更新，0.4.0 起面板区分两种安装方式。
 
-安装 Harness 插件不会自动修改 Codex 配置，也不会自动导入其他电脑上的项目。工作区需要在每台设备上独立登记。插件详情页的最近请求时间表示实际发生过的调用，不代表持续在线。
+原生更新信任 GitHub 的 stable 分支及 Codex 市场实现，客户端不会重复旧更新器的 gh 构建证明验证、三版快照或自动回滚。请保护分支写权限。若必须逐次验证证明，请继续使用旧模式。回退迁移时先关闭 Codex，移除本插件和专用市场，按备份恢复旧脚本和两个 MCP 设置，保留迁移后其他配置改动，移走 native.json 标记。旧计划需另行重新启用。
 
 ## 项目分工
 
@@ -45,10 +45,10 @@ github:wyf-1116/codex-workspace-bridge#<完整提交号>
 
 - Harness 端入口为 `index.js`，前端和宿主代码分别位于 `client/`、`lib/`。Mac 使用用户私有 Unix socket，Windows 使用带随机令牌的命名管道。
 - 在 macOS 上运行 `node --test test/*.test.js`。Windows 通信和实际桌面安装仍需 Windows 真机验证。
-- Git 同步源码。更新时手动维护源码时执行 `git pull --ff-only`，按需要在 Harness 中更新插件，并核对已安装 Codex 副本的差异。不要提交运行状态、登录信息或项目记录。
+- Git 同步源码。手动维护源码时执行 `git pull --ff-only`，按需要在 Harness 中更新插件，并核对已安装 Codex 副本的差异。不要提交运行状态、登录信息或项目记录。
 - 卸载时在 Harness 插件管理器移除本包，在 Codex 中移除 `dsh_workspace` 和 `dsh_bridge`。已有项目文件和工作区不会自动删除。
 
-## Codex 自动更新（可选）
+## 旧版定时更新（与原生模式互斥）
 
 在每台电脑上用当前用户安装 Python 3.11+ 和支持 `gh attestation verify` 的新版 [GitHub CLI](https://cli.github.com/)，先运行 `gh auth login --hostname github.com` 登录。使用可信的本仓库源码，在根目录执行一次。已使用 GitHub 版安装脚本的电脑也可以直接启用。
 
@@ -75,3 +75,5 @@ macOS 注册当前用户 LaunchAgent，Windows 注册当前用户交互式计划
 ### 发布
 
 main 推送后在 macOS 和 Windows 运行更新器测试，在 macOS 运行完整插件测试，在 Windows 检查管道脚本语法。测试通过后对 companion.json 创建 GitHub 构建证明，发布 preview-提交号。发布稳定版时递增 package.json 的三段版本号，流水线会创建对应的新 v 标签与 Release，已发布版本不会覆盖。发布权限即客户端代码执行权限，请保护 main 和工作流。客户端核对 SHA-256、仓库、工作流、main 来源和提交号，验证失败不会降级为未签名下载。
+
+稳定版发布成功后，同一工作流通过 `codex/market.py` 生成独立的 stable 分支内容，包含 .agents/plugins/marketplace.json 和两个平台插件，不包含用户配置。不要手动编辑生成分支。可在本地执行 `python3 -B -m unittest discover -s test -p 'test_*.py'` 验证迁移与打包逻辑。
