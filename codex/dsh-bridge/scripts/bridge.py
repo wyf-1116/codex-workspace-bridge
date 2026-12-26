@@ -176,9 +176,10 @@ def execute(root, directory, action, arg=None, local_only=False):
         match = (rules.is_file() and hashlib.sha256(rules.read_bytes()).hexdigest() == data["rules_hash"]
                  and not (root/"AGENTS.override.md").exists())
     if action == "status":
-        print(json.dumps(dict(data, root=str(root), rules_match=match,
-                              desktop=desktop(root) if level != "high" else "off"),
-                         ensure_ascii=False, indent=2))
+        status = dict(data, root=str(root), rules_match=match)
+        if level != "high":
+            status["desktop"] = desktop(root)
+        print(json.dumps(status, ensure_ascii=False, indent=2))
         return
     if data.get("archived"):
         raise ValueError("已归档，不派工")
