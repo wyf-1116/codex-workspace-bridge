@@ -1,0 +1,29 @@
+{
+  "name": "wyf-bridge",
+  "plugins": [
+    {
+      "name": "dsh-bridge",
+      "source": {
+        "source": "local",
+        "path": "./plugins/dsh-bridge"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Development"
+    },
+    {
+      "name": "dsh-bridge-windows",
+      "source": {
+        "source": "local",
+        "path": "./plugins/dsh-bridge-windows"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Development"
+    }
+  ]
+}

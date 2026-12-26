@@ -1,0 +1,30 @@
+{
+  "mcpServers": {
+    "dsh_bridge": {
+      "cwd": ".",
+      "command": "py",
+      "args": [
+        "-3",
+        "-I",
+        "-B",
+        "-X",
+        "utf8",
+        "./skills/dsh-bridge/scripts/server.py"
+      ],
+      "tool_timeout_sec": 1800
+    },
+    "dsh_workspace": {
+      "cwd": ".",
+      "command": "py",
+      "args": [
+        "-3",
+        "-I",
+        "-B",
+        "-X",
+        "utf8",
+        "./skills/dsh-bridge/scripts/workspace_mcp.py"
+      ],
+      "tool_timeout_sec": 30
+    }
+  }
+}
