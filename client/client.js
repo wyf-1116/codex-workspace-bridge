@@ -225,6 +225,52 @@
           });
           const [preferences, setPreferences] = React.useState(loadPreferences);
           const [filtersOpen, setFiltersOpen] = React.useState(false);
+          const [release, setRelease] = React.useState(null);
+          const [install, setInstall] = React.useState('');
+          const installing = React.useRef(false);
+          React.useEffect(() => {
+            let disposed = false;
+            async function check() {
+              try {
+                const reply = await ctx.connection.rpc.call('/codex-workspace-bridge', 'release', {});
+                if (!disposed) setRelease(reply.ok ? reply.value : {});
+              } catch {
+                if (!disposed) setRelease({});
+              }
+            }
+            check();
+            const timer = setInterval(check, 15 * 60_000);
+            return () => { disposed = true; clearInterval(timer); };
+          }, [ctx]);
+
+          async function upgrade() {
+            if (installing.current || !/^[a-f0-9]{40}$/.test(release?.commit) ||
+                !/^\d+\.\d+\.\d+$/.test(release.latest)) return;
+            installing.current = true;
+            setInstall('正在更新…');
+            try {
+              const reply = await ctx.remote.pluginManager.updateBundle(
+                'codex-workspace-bridge', release.latest,
+                {spec: 'github:wyf-1116/codex-workspace-bridge#' + release.commit},
+              );
+              const change = reply.ok && reply.value;
+              const outcome = change?.result?.application;
+              if (change?.step === 'install' && ['applied','restart-required'].includes(outcome)) {
+                setInstall(outcome === 'applied' ? '已更新，请重新打开详情页' : '更新已安装，重启 Harness 生效');
+                return;
+              }
+              if (change?.restore) {
+                setInstall(['applied','restart-required'].includes(change.restore.application)
+                  ? '更新失败，已恢复旧版' : '恢复失败，请在插件管理器检查安装状态');
+              } else {
+                setInstall('更新未完成，请检查网络及安装来源是否固定到 Git 提交');
+              }
+            } catch {
+              setInstall('连接中断，请重新打开详情页核对版本');
+            }
+            installing.current = false;
+          }
+
           const requestIdRef = React.useRef(0);
           const abortRef = React.useRef(null);
 
@@ -395,6 +441,17 @@
           const metaCards = h(
             'div',
             { className: 'cwb-meta' },
+            h('div', { className: 'cwb-card' },
+              h('div', { className: 'cwb-card-label' }, 'Harness 插件 · GitHub 稳定版'),
+              h('div', { className: 'cwb-card-value' },
+                release?.current ? 'v' + release.current : '',
+                release?.commit && !installing.current
+                  ? h('button', { type: 'button', className: 'cwb-button', onClick: upgrade },
+                    '更新至 v' + release.latest) : null),
+              h('div', { className: 'cwb-card-note', role: 'status' },
+                install || (!release ? '正在检查…' : !release.latest ? '暂时无法检查更新' :
+                  release.commit ? '发现新版，点击后由 Harness 安装' : '已是最新版本')),
+            ),
             updates && h('div', { className: 'cwb-card' },
               h('div', { className: 'cwb-card-label' }, 'Codex 自动更新 · ' + updates.channel),
               h('div', { className: 'cwb-card-value' },
@@ -640,7 +697,7 @@
 
       return {
         name: 'codex-workspace-bridge',
-        inject: ['connection', 'slots'],
+        inject: ['connection', 'slots', 'remote', 'remote.pluginManager'],
         apply(ctx) {
           const Component = createComponent(ctx);
           ctx.slots.inject('plugins.bundle.config', () =>

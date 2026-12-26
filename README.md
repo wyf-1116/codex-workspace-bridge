@@ -4,11 +4,15 @@
 
 ## 安装 Harness 插件
 
-在 DeepSeek Harness Desktop 的「插件 → 添加插件」中粘贴以下 Git 地址。确认包名为 `codex-workspace-bridge`，安装后在「已安装插件」打开详情。
+在 [最新稳定版](https://github.com/wyf-1116/codex-workspace-bridge/releases/latest) 查看对应的完整 40 位提交号。使用下列格式，将占位符替换为提交号后粘贴到 DeepSeek Harness Desktop 的「插件 → 添加插件」。固定提交号才能让 Harness 原生更新接口识别 Git 来源。
 
 ```text
-https://github.com/wyf-1116/codex-workspace-bridge.git
+github:wyf-1116/codex-workspace-bridge#<完整提交号>
 ```
+
+打开「已安装插件 → Codex Workspace Bridge」。从 0.3.1 开始，详情页会向 GitHub 公开 API 检查稳定版，保持打开时每 15 分钟复查。出现「更新至 v…」后点击一次，由 Harness 的 updateBundle 执行同仓库更新。只有当前插件版本和发布版本参与比较。不会向 GitHub 发送工作区或登录信息。应用若提示需要重启，请保存工作后再重启。插件和 Codex 配套工具分开更新。
+
+已有未固定提交的 Git 版本可从终端运行 `dsh plugin --profile desktop add "github:wyf-1116/codex-workspace-bridge#<完整提交号>" --ignore-scripts`，然后重启 Harness。先确认安装来源和当前 profile，备份配置及锁文件。使用本地路径的开发副本应手动维护。
 
 也可以下载源码并解压，用本地文件夹的绝对路径安装。请选择含 `package.json` 和 `cordis.patch.yml` 的项目根目录。如果已经安装了同名本地包，请先核对来源，避免重复加载。旧版手动加载的插件需先停用，以免占用同一个通信接口。
 

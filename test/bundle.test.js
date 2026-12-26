@@ -108,7 +108,7 @@ test('package metadata matches the Cordis bundle contract', async () => {
   assert.deepEqual(pkg.dsh, {
     bundle: { patch: './cordis.patch.yml' },
     client: {
-      inject: ['@deepseek-ai/dsh-client-connection', '@deepseek-ai/dsh-client-ui-slots'],
+      inject: ['@deepseek-ai/dsh-api-remotes', '@deepseek-ai/dsh-client-connection', '@deepseek-ai/dsh-client-ui-slots'],
       platform: 'web',
     },
   });
@@ -569,16 +569,24 @@ test('client registers the bundle config panel and reads status over RPC', async
     return harness.React;
   });
   assert.equal(plugin.name, 'codex-workspace-bridge');
-  assert.deepEqual(Array.from(plugin.inject), ['connection', 'slots']);
+  assert.deepEqual(Array.from(plugin.inject), ['connection', 'slots', 'remote', 'remote.pluginManager']);
   assert.equal(typeof plugin.apply, 'function');
 
   const rpcCalls = [];
   const injectCalls = [];
   const registerCalls = [];
+  const installs = [];
   const ctx = {
+    remote: {pluginManager:{async updateBundle(...args) {
+      installs.push(args);
+      return {ok:true, value:{step:'install',result:{application:'restart-required'}}};
+    }}},
+
     connection: {
       rpc: {
         call(...args) {
+          if (args[1] === 'release') return Promise.resolve({ok:true,
+            value:{current:'0.3.1',latest:'0.4.0',commit:'a'.repeat(40)}});
           rpcCalls.push(args);
           return Promise.resolve({
             ok: true,
@@ -637,6 +645,19 @@ test('client registers the bundle config panel and reads status over RPC', async
   assert.ok(rpcCalls[0][3] && 'aborted' in rpcCalls[0][3]);
 
   const text = collectText(tree);
+  assert.match(text, /更新至 v0.4.0/);
+  assert.equal(installs.length, 0);
+  function button(node) {
+    if (node?.type === 'button' && collectText(node).includes('更新至')) return node;
+    return node?.children?.map(button).find(Boolean);
+  }
+  const action = button(tree).props.onClick;
+  await Promise.all([action(),action()]);
+  assert.equal(installs.length, 1);
+  assert.equal(installs[0][0], 'codex-workspace-bridge');
+  assert.equal(installs[0][1], '0.4.0');
+  assert.equal(installs[0][2].spec,'github:wyf-1116/codex-workspace-bridge#'+'a'.repeat(40));
+  assert.match(collectText(harness.render(Component)), /重启 Harness 生效/);
   assert.ok(text.includes('Codex Workspace Bridge'));
   assert.ok(text.includes('工作区服务运行中'));
   assert.ok(text.includes('无请求'));
@@ -666,4 +687,21 @@ test('update panel exposes only public status fields', async (t) => {
   const {updates} = await service.getStatus();
   assert.deepEqual(updates, {enabled:true,version:'0.3.0', latest:'v0.3.0', result:'ok',
     checked:null, channel:'Stable'});
+});
+
+test('stable check is cached, coalesced and never selects a downgrade or foreign spec', async () => {
+  const {selectRelease,releaseChecker} = await import('../lib/releases.js');
+  const stable = {draft:false, prerelease:false, tag_name:'v0.10.0', target_commitish:'a'.repeat(40)};
+  assert.equal(selectRelease(stable,'0.9.9').commit, stable.target_commitish);
+  assert.equal(selectRelease(stable,'0.10.0').commit, null);
+  assert.equal(selectRelease(stable,'1.0.0').commit, null);
+  for (const bad of [{draft:true},{prerelease:true},{target_commitish:'main'},{tag_name:'v1.0.0-alpha'}]) {
+    assert.throws(() => selectRelease({...stable,...bad}));
+  }
+  let calls = 0;
+  const check = releaseChecker(async () => {calls++;return {ok:true,json:async()=>stable};});
+  await Promise.all([check(),check()]);
+  assert.equal((await check()).latest,'0.10.0');
+  assert.equal(calls,1);
+  assert.equal((await releaseChecker(async()=>{throw Error();})()).latest,null);
 });
