@@ -13,8 +13,8 @@ export const inject = ['workspaceRegistry', 'connection', 'webServer'];
 export const RPC_SERVICE = '/codex-workspace-bridge';
 
 export function apply(ctx) {
-  if (!ctx || typeof ctx.on !== 'function') {
-    throw new TypeError('plugin context with on() is required');
+  if (!ctx || (typeof ctx.effect !== 'function' && typeof ctx.on !== 'function')) {
+    throw new TypeError('plugin context with cleanup support is required');
   }
   if (!ctx.workspaceRegistry) {
     throw new TypeError('workspaceRegistry is required');
@@ -90,7 +90,7 @@ export function apply(ctx) {
   });
   ready.catch(() => {});
 
-  ctx.on('dispose', async () => {
+  const cleanup = async () => {
     disposed = true;
     serviceState = 'stopped';
     try {
@@ -109,7 +109,10 @@ export function apply(ctx) {
     } catch {
       // Startup failures are surfaced through the ready promise.
     }
-  });
+  };
+  // Current Cordis scopes own their disposers via effect(), not an emitted event.
+  if (typeof ctx.effect === 'function') ctx.effect(() => cleanup);
+  else ctx.on('dispose', cleanup);
 
   return ready;
 }

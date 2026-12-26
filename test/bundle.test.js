@@ -412,6 +412,13 @@ test('host apply registers owner-only RPC status and cleans up on dispose', asyn
     const disposedBefore = handlers.has('/codex-workspace-bridge');
     await disposeHandler();
     const disposedAfter = handlers.has('/codex-workspace-bridge');
+    // A real Cordis scope tears down effect disposers without emitting 'dispose'.
+    ctx.effect = register => { disposeHandler = register(); };
+    ctx.on = () => { throw Error('legacy callback used'); };
+    for (let reload = 0; reload < 2; reload++) {
+      await plugin.apply(ctx);
+      await disposeHandler();
+    }
     console.log(JSON.stringify({ forbidden, missingPeer, result, disposedBefore, disposedAfter }));
   `;
   const child = spawnSync(process.execPath, ['--input-type=module', '-e', script], {
