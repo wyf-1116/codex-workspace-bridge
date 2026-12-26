@@ -1,0 +1,68 @@
+name: Companion release
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python -B -m unittest discover -s test -p test_update.py
+      - if: runner.os == 'macOS'
+        run: node --test test/*.test.js
+      - if: runner.os == 'Windows'
+        run: node --check lib/pipe.js
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: test
+    runs-on: ubuntu-latest
+    concurrency: companion-release
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Package companion
+        run: |
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          from codex.update import sources
+          repo = Path.cwd()
+          version = json.loads(Path("package.json").read_text())["version"]
+          data = dict(version=version, sha=os.environ["GITHUB_SHA"], mac=sources(repo,False), windows=sources(repo,True))
+          Path("companion.json").write_text(json.dumps(data))
+          PY
+      - uses: actions/attest@v4
+        with:
+          subject-path: companion.json
+      - name: Publish preview and new stable versions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh api repos/$GITHUB_REPOSITORY/commits/main --jq .sha)" = "$GITHUB_SHA"
+          tag="v$(node -p "require('./package.json').version")"
+          if ! gh release view "preview-$GITHUB_SHA" >/dev/null 2>&1; then
+            gh release create "preview-$GITHUB_SHA" companion.json --target "$GITHUB_SHA" --prerelease --notes "Tested companion preview"
+          fi
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" companion.json --target "$GITHUB_SHA" --generate-notes
+          fi

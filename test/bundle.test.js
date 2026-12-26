@@ -97,7 +97,7 @@ function sendSocketLine(socketPath, line) {
 test('package metadata matches the Cordis bundle contract', async () => {
   const pkg = JSON.parse(await readFile(path.join(PROJECT_ROOT, 'package.json'), 'utf8'));
   assert.equal(pkg.name, 'codex-workspace-bridge');
-  assert.equal(pkg.version, '0.2.1');
+  assert.match(pkg.version, /^\d+\.\d+\.\d+$/);
   assert.equal(pkg.main, './index.js');
   assert.deepEqual(pkg.exports, {
     '.': './index.js',
@@ -651,4 +651,19 @@ test('client registers the bundle config panel and reads status over RPC', async
   assert.deepEqual(Object.keys(preferences).sort(), ['autoRefreshMs', 'hiddenKeys']);
   assert.equal(preferences.autoRefreshMs, 30000);
   assert.deepEqual(preferences.hiddenKeys, []);
+});
+
+test('update panel exposes only public status fields', async (t) => {
+  const home = await mkdtemp(path.join(TEMP_BASE, 'cwb-update-'));
+  t.after(() => rm(home, {recursive:true, force:true}));
+  const state = path.join(home, '.local/state/codex-workspace-bridge');
+  await mkdir(state, {recursive:true});
+  const {writeFile} = await import('node:fs/promises');
+  await writeFile(path.join(state, 'updates.json'), JSON.stringify({
+    enabled: true, version: '0.3.0', latest: 'v0.3.0', result:'ok', error:'sensitive',
+  }));
+  const service = createStatusService({homeDir:home, registry:{list:async () => []}});
+  const {updates} = await service.getStatus();
+  assert.deepEqual(updates, {enabled:true,version:'0.3.0', latest:'v0.3.0', result:'ok',
+    checked:null, channel:'Stable'});
 });

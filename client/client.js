@@ -390,9 +390,19 @@
             ),
           );
 
+          const updates = value && value.updates;
+          const outcome = {ok: '正常', held: '已回滚', busy: '任务忙，稍后重试', failed: '检查失败，请查看更新状态'};
           const metaCards = h(
             'div',
             { className: 'cwb-meta' },
+            updates && h('div', { className: 'cwb-card' },
+              h('div', { className: 'cwb-card-label' }, 'Codex 自动更新 · ' + updates.channel),
+              h('div', { className: 'cwb-card-value' },
+                (updates.enabled ? '已开启' : '已关闭') + ' · v' + (updates.version || '—')),
+              h('div', { className: 'cwb-card-note' }, '最新 ' + (updates.latest || '待检查') +
+                ' · ' + (outcome[updates.result] || '等待检查')),
+              h('div', { className: 'cwb-card-note' }, formatTimestamp(updates.checked) || '尚未检查'),
+            ),
             h(
               'div',
               { className: 'cwb-card' },
