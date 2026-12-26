@@ -41,6 +41,15 @@ github:wyf-1116/codex-workspace-bridge#<完整提交号>
 
 在目标项目根目录运行 `bridge.py set medium`（脚本位于 `~/.codex/skills/dsh-bridge/scripts/`）可更新项目说明和本机登记。未登记、规则不符或已归档的项目不能派工。模型任务可能将项目上下文传送至模型服务商并产生费用。
 
+### 控制派工上下文与核对用量
+
+日常用 `dsh_status(compact=true)` 或 `bridge.py status --compact`，省略会话、规则摘要和逐轮记录。原有完整查询保持可用。中优先级只预读设计需要的接口，低优先级直接交代目标、可写范围和约束。返修集中反馈并复用会话。回报以 500 字为目标，风险和阻塞允许超出。验收时检查实际改动和新增文件，独立验证，遇到跨模块影响或失败再扩大排查范围。
+
+在登记项目根目录用 `python3 ~/.codex/skills/dsh-bridge/scripts/bridge.py usage` 查看最近一次任务的 DeepSeek 用量。新任务会替换旧任务记录。总量已包含缓存读取，勿重复相加。纯 review 没有模型调用时为 0，缺少整轮用量时为 null，失败轮可能只包含已上报的步骤。
+
+可追加 `--codex-total 12000 --baseline 20000` 计算示例中的 40% 节省率。两项分别填写同一任务从需求到验收的 Codex 实测增量和同等范围、相同验收标准下 Codex 独立完成的实测增量。负数表示增加。参数仅用于本次计算，未提供的指标显示 null。Bridge 不读取 Codex 对话记录，也不据此折算费用或订阅额度。
+
+
 ## 开发与更新
 
 - Harness 端入口为 `index.js`，前端和宿主代码分别位于 `client/`、`lib/`。Mac 使用用户私有 Unix socket，Windows 使用带随机令牌的命名管道。

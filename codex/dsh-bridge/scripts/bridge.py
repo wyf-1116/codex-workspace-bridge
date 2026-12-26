@@ -148,7 +148,27 @@ def invoke(root, prompt, session, record):
         record.update(seconds=round(time.monotonic()-started, 2), usage=dict(usage))
 
 
-def execute(root, directory, action, arg=None, local_only=False):
+def usage_summary(data, codex=None, baseline=None):
+    runs = data.get("runs", [])
+    usage = [run.get("usage") or {} for run in runs]
+
+    def total(key):
+        if any(type(row.get(key)) is not int or row[key] < 0 for row in usage):
+            return None
+        return sum(row[key] for row in usage)
+
+    if codex is not None and codex < 0:
+        raise ValueError("Codex 用量不能为负")
+    if baseline is not None and (baseline <= 0 or codex is None):
+        raise ValueError("对照需要 Codex 实测用量和正数基线")
+    return dict(rounds=len(runs), deepseek_total=total("totalTokens"),
+                deepseek_cache_read=total("cacheReadTokens"), codex_total=codex,
+                codex_baseline=baseline,
+                codex_saved_percent=round(100 * (baseline - codex) / baseline, 2)
+                if baseline is not None else None)
+
+
+def execute(root, directory, action, arg=None, local_only=False, *, compact=False):
     path = directory/"state.json"
     rules = root/"AGENTS.md"
     if rules.is_symlink() and os.readlink(rules) == "CLAUDE.md" and (root/"CLAUDE.md").is_file():
@@ -183,7 +203,11 @@ def execute(root, directory, action, arg=None, local_only=False):
         status = dict(data, root=str(root), rules_match=match)
         if level != "high":
             status["desktop"] = desktop(root)
-        print(json.dumps(status, ensure_ascii=False, indent=2))
+        if compact:
+            status.pop("runs", None)
+            status.pop("session", None)
+            status.pop("rules_hash", None)
+        print(json.dumps(status, ensure_ascii=False, indent=None if compact else 2))
         return
     if data.get("archived"):
         raise ValueError("已归档，不派工")
@@ -210,9 +234,14 @@ def execute(root, directory, action, arg=None, local_only=False):
     task = sys.stdin.read().strip()
     if not task:
         raise ValueError("请从标准输入提供任务或返修意见")
-    prompt = (ROLES[level] + " 你是 DeepSeek。遵守项目 AGENTS.md 和既有目录约定。"
+    scope = ("沿用本次会话，仅处理反馈和相关回归。" if data.get("session") else
+             "按已定方案实现，遇到架构冲突先报告。" if level == "medium" else
+             "自行定位和设计，优先采用满足目标的简单方案。")
+    prompt = (ROLES[level] + scope + " 你是 DeepSeek。遵守项目 AGENTS.md 和既有目录约定。"
               "只修改任务涉及的文件，保留用户改动。不读取凭据、不部署、不提交或推送，"
-              "不构建镜像，不再委派。完成后说明改动、测试和未解决问题。\n" + task)
+              "不构建镜像，不再委派。用路径定位，按需读取，先做针对性测试，保留必要的完整检查。"
+              "最终回复力争在 500 字内，列出变更路径与行为、测试命令与结果、未验证项及风险。"
+              "省略过程、完整代码和长日志，阻塞或风险必须写全。\n" + task)
     record = {"time":int(time.time()), "action":action}
     data["runs"].append(record)
     data["phase"] = "running"
@@ -240,13 +269,24 @@ def main():
     setting = commands.add_parser("set")
     setting.add_argument("level", choices=ROLES)
     setting.add_argument("--local-only", action="store_true")
-    for name in ("archive", "status", "run", "review", "fix", "pass", "close"):
+    commands.add_parser("status").add_argument("--compact", action="store_true")
+    usage = commands.add_parser("usage")
+    usage.add_argument("--codex-total", type=int)
+    usage.add_argument("--baseline", type=int)
+    for name in ("archive", "run", "review", "fix", "pass", "close"):
         commands.add_parser(name)
     args = parser.parse_args()
     root = Path.cwd().resolve()
     directory = state_dir(root)
     if args.action == "status":
-        execute(root, directory, "status")
+        execute(root, directory, "status", compact=args.compact)
+        return
+    if args.action == "usage":
+        data = json.loads((directory/"state.json").read_text(encoding="utf-8"))
+        if "runs" not in data:
+            raise ValueError("暂无任务记录")
+        report = usage_summary(data, args.codex_total, args.baseline)
+        print(json.dumps(dict(level=data["level"], phase=data["phase"], **report)))
         return
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
     with (directory/"lock").open("a") as lock:

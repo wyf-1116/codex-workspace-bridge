@@ -1,6 +1,6 @@
 {
   "name": "codex-workspace-bridge",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "Local workspace registration and MCP tools for DeepSeek Harness and Codex",
   "private": true,
   "type": "module",
