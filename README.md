@@ -2,6 +2,20 @@
 
 在 DeepSeek Harness 中查看项目优先级、工作区服务状态和最近一次成功请求。可选的 Codex MCP 配套工具可以登记本机目录、派发任务和跟进返修。
 
+## 开发入口
+
+本仓库统一维护 Codex 和 Harness 两端。请在下列源码目录修改，并从仓库根目录运行测试。
+
+| 用途 | 入口 |
+| --- | --- |
+| Codex 派工、返修和 MCP | [Skill 与脚本](codex/dsh-bridge/) |
+| Harness 工作区和会话归类 | [插件入口](index.js)、[宿主逻辑](lib/)、[面板](client/) |
+| 工作区 MCP 通信 | [macOS](mcp_server.py)、[Windows](windows_mcp.py) |
+| Codex 安装与市场打包 | [安装](codex/native.py)、[打包](codex/market.py) |
+| 回归测试与发布 | [测试目录](test/)、[GitHub Actions](.github/workflows/release.yml) |
+
+两平台运行 `python3 -B -m unittest discover -s test`，Windows 可将 `python3` 换为 `py -3`。macOS 另运行 `node --test test/*.test.js`，Windows 运行 `node --check lib/pipe.js`。
+
 ## 安装 Harness 插件
 
 在 [最新稳定版](https://github.com/wyf-1116/codex-workspace-bridge/releases/latest) 查看对应的完整 40 位提交号。使用下列格式，将占位符替换为提交号后粘贴到 DeepSeek Harness Desktop 的「插件 → 添加插件」。固定提交号才能让 Harness 原生更新接口识别 Git 来源。
@@ -41,6 +55,12 @@ github:wyf-1116/codex-workspace-bridge#<完整提交号>
 
 在目标项目根目录运行 `bridge.py set medium`（脚本位于 `~/.codex/skills/dsh-bridge/scripts/`）可更新项目说明和本机登记。未登记、规则不符或已归档的项目不能派工。模型任务可能将项目上下文传送至模型服务商并产生费用。
 
+### 会话自动归类
+
+两端更新后，Bridge 收到会话编号并核对项目路径，即在本机 `~/.local/state/dsh-bridge/session-links/` 暂存项目路径、会话编号和时间。Harness 插件在启动时及运行期间每 30 秒检查一次。已有同路径工作区、项目仍为 medium 或 low 且规则匹配时，插件调用 Harness 的 `attachSession`。成功后删除对应请求。桌面端关闭或尚未添加工作区时保留请求，添加对应目录后自动重试。不会移动其他项目的会话或修改归档状态。
+
+旧版会话没有归类请求，需单独核对来源并补录。不要编辑 Harness 内部存储。
+
 ### 控制派工上下文与核对用量
 
 日常用 `dsh_status(compact=true)` 或 `bridge.py status --compact`，省略会话、规则摘要和逐轮记录。原有完整查询保持可用。中优先级只预读设计需要的接口，低优先级直接交代目标、可写范围和约束。返修集中反馈并复用会话。回报以 500 字为目标，风险和阻塞允许超出。验收时检查实际改动和新增文件，独立验证，遇到跨模块影响或失败再扩大排查范围。
@@ -53,7 +73,7 @@ github:wyf-1116/codex-workspace-bridge#<完整提交号>
 ## 开发与更新
 
 - Harness 端入口为 `index.js`，前端和宿主代码分别位于 `client/`、`lib/`。Mac 使用用户私有 Unix socket，Windows 使用带随机令牌的命名管道。
-- 在 macOS 上运行 `node --test test/*.test.js`。Windows 通信和实际桌面安装仍需 Windows 真机验证。
+- Windows 通信和实际桌面安装仍需 Windows 真机验证。
 - Git 同步源码。手动维护源码时执行 `git pull --ff-only`，按需要在 Harness 中更新插件，并核对已安装 Codex 副本的差异。不要提交运行状态、登录信息或项目记录。
 - 卸载时在 Harness 插件管理器移除本包，在 Codex 中移除 `dsh_workspace` 和 `dsh_bridge`。已有项目文件和工作区不会自动删除。
 

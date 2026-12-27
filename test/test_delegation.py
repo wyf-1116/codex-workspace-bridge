@@ -12,6 +12,17 @@ import server
 
 
 class DelegationTests(unittest.TestCase):
+    def test_session_receipts(self):
+        with tempfile.TemporaryDirectory() as temp, patch.object(bridge, "STATE", Path(temp)):
+            root = Path(temp).resolve()
+            bridge.queue_session(root, "session-../invalid", 2)
+            self.assertFalse((root/"session-links").exists())
+            for timestamp in (1, 2):
+                bridge.queue_session(root, "session-test", timestamp)
+            receipt, = (root/"session-links").iterdir()
+            self.assertEqual(json.loads(receipt.read_text()), {
+                "session": "session-test", "root": str(root), "time": 2})
+
     def test_usage(self):
         data = {"runs": [{"usage": {"totalTokens": 100, "cacheReadTokens": 80}},
                          {"usage": {"totalTokens": 30, "cacheReadTokens": 20}}]}

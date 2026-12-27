@@ -4,6 +4,7 @@ from collections import Counter
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -100,6 +101,18 @@ def save(path, data):
     os.replace(f.name, path)
 
 
+def queue_session(root, session, timestamp):
+    if not isinstance(session, str) or not re.fullmatch(r"session-[A-Za-z0-9_-]{1,128}", session):
+        return
+    directory = STATE / "session-links"
+    try:
+        directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+        save(directory / (session + ".json"),
+             {"root": str(root), "session": session, "time": timestamp})
+    except OSError:
+        print("无法记录侧栏归类请求，派工结果不受影响", file=sys.stderr)
+
+
 def invoke(root, prompt, session, record):
     cmd = [str(launcher()), "--profile", "headless", "--patch", str(PATCH),
            "--permission-mode", "workspace-write", "--json"]
@@ -127,6 +140,7 @@ def invoke(root, prompt, session, record):
                         if (session and session != sid) or Path(event["cwd"]).resolve() != root:
                             raise ValueError("会话或目录不匹配")
                         record["session"] = sid
+                        queue_session(root, sid, record["time"])
                     elif kind == "status" and event.get("phase") == "step_end":
                         usage.update({k:v for k,v in (event.get("usage") or {}).items()
                                       if k.endswith("Tokens") and isinstance(v,int)})

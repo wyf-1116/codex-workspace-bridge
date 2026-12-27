@@ -1,3 +1,4 @@
+import { startSessionLinks } from './lib/session-links.js';
 import os from 'node:os';
 import { startPipe } from './lib/pipe.js';
 
@@ -23,6 +24,7 @@ export function apply(ctx) {
     throw new TypeError('connection.rpc.handle() is required');
   }
 
+  let stopLinks;
   let disposed = false;
   let server = null;
   let serviceState = 'starting';
@@ -81,6 +83,7 @@ export function apply(ctx) {
       await started.close();
     } else {
       serviceState = 'running';
+      stopLinks = startSessionLinks(ctx.workspaceRegistry, homeDir);
     }
     return started;
   }).catch((error) => {
@@ -93,6 +96,7 @@ export function apply(ctx) {
   const cleanup = async () => {
     disposed = true;
     serviceState = 'stopped';
+    await stopLinks?.();
     try {
       if (typeof disposeRpc === 'function') {
         await disposeRpc();
