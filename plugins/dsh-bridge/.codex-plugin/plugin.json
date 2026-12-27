@@ -1,6 +1,6 @@
 {
   "name": "dsh-bridge",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "description": "Local DeepSeek Harness delegation and workspace tools for macOS",
   "skills": "./skills/",
   "mcpServers": "./.mcp.json",
