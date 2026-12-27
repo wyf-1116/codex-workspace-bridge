@@ -45,11 +45,11 @@ class BridgeTests(unittest.TestCase):
                     self.assertEqual(status["desktop"], "missing")
 
     def test_policy(self):
-        self.rules.write_text(bridge.block("low"))
+        self.rules.write_text(bridge.block("low"), encoding="utf-8")
         with self.assertRaises(ValueError):
             self.call("run")
         self.call("set", "medium")
-        self.rules.write_text(bridge.block("low"))
+        self.rules.write_text(bridge.block("low"), encoding="utf-8")
         with self.assertRaises(ValueError):
             self.call("run")
         self.call("set", "high")
@@ -61,8 +61,8 @@ class BridgeTests(unittest.TestCase):
         for level in ("low","medium","medium"):
             self.call("set",level)
         self.assertTrue(self.rules.read_bytes().startswith(b"existing\r\n"))
-        self.assertEqual(self.rules.read_text().count(bridge.START),1)
-        self.rules.write_text(bridge.START)
+        self.assertEqual(self.rules.read_text(encoding="utf-8").count(bridge.START),1)
+        self.rules.write_text(bridge.START, encoding="utf-8")
         with self.assertRaises(ValueError):
             self.call("set","low")
 
@@ -119,7 +119,7 @@ class BridgeTests(unittest.TestCase):
         self.call("review")
         self.call("fix")
         self.assertEqual(self.rules.read_bytes(), old)
-        self.rules.write_text("changed")
+        self.rules.write_text("changed", encoding="utf-8")
         with self.assertRaises(ValueError):
             self.call("fix")
 
