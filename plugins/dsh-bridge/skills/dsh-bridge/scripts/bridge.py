@@ -88,7 +88,13 @@ def desktop(root):
     try:
         data = json.loads((Path.home()/".dsh/storages/workspace.json").read_text(encoding="utf-8"))
         for key in data["global"]["workspaceIds"]:
-            if Path(data["tables"]["workspaces"][key]["path"]).resolve() == root:
+            workspace = data["tables"]["workspaces"][key]
+            directory = workspace.get("path")
+            if "defaultEnvironmentId" in workspace:
+                env = data["tables"]["environments"].get(workspace["defaultEnvironmentId"], {})
+                resources = env.get("resources")
+                directory = resources[0].get("path") if resources else None
+            if directory and Path(directory).is_absolute() and Path(directory).resolve() == root:
                 return "registered"
         return "missing"
     except (OSError, KeyError, TypeError, ValueError):
