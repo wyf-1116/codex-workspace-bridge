@@ -12,6 +12,20 @@ import server
 
 
 class DelegationTests(unittest.TestCase):
+    def test_desktop_environment(self):
+        with tempfile.TemporaryDirectory() as temp:
+            home = Path(temp).resolve()
+            file = home / ".dsh/storages/workspace.json"
+            file.parent.mkdir(parents=True)
+            data = {"global": {"workspaceIds": ["one"]}, "tables": {
+                "workspaces": {"one": {"defaultEnvironmentId": "env"}},
+                "environments": {"env": {"resources": [
+                    {"kind": "dir", "path": str(home)}, {"kind": "dir", "path": str(file.parent)}]}}}}
+            file.write_text(json.dumps(data), encoding="utf-8")
+            with patch.object(Path, "home", return_value=home):
+                self.assertEqual(bridge.desktop(home), "registered")
+                self.assertEqual(bridge.desktop(file.parent), "missing")
+
     def test_session_receipts(self):
         with tempfile.TemporaryDirectory() as temp, patch.object(bridge, "STATE", Path(temp)):
             root = Path(temp).resolve()

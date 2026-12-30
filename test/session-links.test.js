@@ -34,3 +34,34 @@ test('offline receipts survive missing workspace, denied root and host failure',
   assert.deepEqual(added, ['session-z', 'session-a']);
   assert.deepEqual(await readdir(dir), ['session-other.json']);
 });
+
+test('environment workspaces require an unambiguous directory and matching session header', async t => {
+  const root = await realpath(await mkdtemp(path.join(os.tmpdir(), 'bridge-env-')));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const dir = path.join(root, '.local/state/dsh-bridge/session-links');
+  await mkdir(dir, { recursive: true });
+  const session = 'session-live';
+  await writeFile(path.join(dir, session + '.json'), JSON.stringify({ root, session, time: 1 }));
+  const added = [];
+  const w = { id: 'one', defaultEnvironmentId: 'env', sessionIds: [], attachSession: id => added.push(id) };
+  const rooms = [w, { ...w, id: 'two' }];
+  const header = { id: session, cwd: root };
+  const registry = {
+    list: () => rooms, environments: { mainDirectory: id => id === 'env' ? root : undefined },
+    readSessionHeader: async () => header,
+    create: () => assert.fail('must reuse existing workspace'),
+  };
+  const drain = () => linkSessions(registry, root, async () => {});
+  await drain();
+  rooms.pop();
+  header.cwd = dir;
+  await drain();
+  assert.deepEqual(added, []);
+  header.cwd = root;
+  await drain();
+  assert.deepEqual(added, [session]);
+  assert.deepEqual(await readdir(dir), []);
+  const { createWorkspaceEnsurer } = await import('../lib/workspace.js');
+  const service = createWorkspaceEnsurer({ registry, authorize: async () => {} });
+  assert.deepEqual(await service.ensure(root), { id: 'one', root, created: false });
+});
